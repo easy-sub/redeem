@@ -29,7 +29,7 @@
             <li>在浏览器开发者工具的 Cookie 中复制 <span class="inline-code">sso</span> 的值，也支持 Cookie JSON 或 sso=TOKEN</li>
           </ol>
           <ol v-else-if="isGemini" class="guide-steps">
-            <li>下载 <a href="/downloads/easysub-exporter.zip" download="easysub-exporter.zip">{{ exporterToolName }}</a> 并解压，打开 <span class="inline-code">chrome://extensions</span> 开启开发者模式，拖入解压后的文件夹完成安装</li>
+            <li>下载 <a :href="exporterDownloadUrl" :download="exporterFileName">{{ exporterToolName }}</a> 并解压，打开 <span class="inline-code">chrome://extensions</span> 开启开发者模式，拖入解压后的文件夹完成安装</li>
             <li>登录需兑换的 Google 账号，点击工具栏蓝色闪电图标完成检测（异常时按提示刷新）</li>
             <li>点击「复制 JSON」粘贴到下方，或将下载的 JSON 拖入（凭证有效期 10 分钟，请尽快提交）</li>
           </ol>
@@ -195,6 +195,12 @@ export default {
     exporterToolName() {
       const brand = String(siteConfig.brandName || '').trim()
       return brand ? `${brand}导出凭证工具` : '导出凭证工具'
+    },
+    exporterFileName() {
+      return String(siteConfig.geminiExporterFile || '').trim() || 'easysub-exporter.zip'
+    },
+    exporterDownloadUrl() {
+      return `/downloads/${this.exporterFileName}`
     },
     tokenPlaceholder() {
       return this.isGrok ? '粘贴 Grok sso Cookie 的值、sso=TOKEN 或 Cookie JSON' : this.isGemini ? `粘贴或拖入 ${this.exporterToolName} 导出的 JSON 凭证…` : this.isClaude ? '粘贴 Claude sessionKey' : '粘贴完整的 Session JSON，或拖拽文件到此处…'

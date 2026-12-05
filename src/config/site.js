@@ -9,4 +9,6 @@ export const siteConfig = {
   tutorialUrl: '',
   // 留空时隐藏版权信息，可填写完整版权文案。
   copyright: '',
+  // Gemini 凭证导出扩展文件名（位于 public/downloads/ 下），留空时默认 easysub-exporter.zip。
+  geminiExporterFile: 'easysub-exporter.zip',
 }

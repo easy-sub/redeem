@@ -23,7 +23,7 @@ export const siteConfig = {
 ## 兑换入口与 Session 导入
 
 - 各平台可直接访问 `/openai`、`/claude`、`/grok`、`/gemini`，也可以使用页面上的平台链接切换；根路径 `/` 沿用上次选择的平台。
-- ChatGPT 兑换第二步、Token 查询页与账单查询页支持选择文件或将单个文件拖到输入区，支持 TXT、JSON、MD、RTF/TRF、DOC、DOCX，文件最大 5 MB；Gemini 兑换第二步支持拖入扩展导出的 Google Cookie JSON（扩展包随构建输出在 `/downloads/easysub-exporter.zip`）。文件仅在浏览器本地解析并填入输入框，不上传原文件。
+- ChatGPT 兑换第二步、Token 查询页与账单查询页支持选择文件或将单个文件拖到输入区，支持 TXT、JSON、MD、RTF/TRF、DOC、DOCX，文件最大 5 MB；Gemini 兑换第二步支持拖入扩展导出的 Google Cookie JSON（扩展包默认位于 `public/downloads/easysub-exporter.zip`，可在 `src/config/site.js` 通过 `geminiExporterFile` 修改文件名）。文件仅在浏览器本地解析并填入输入框，不上传原文件。
 - Session 压缩保留全部字段，包括 `marketingEligibility`。
 - 卡密校验不预占兑换资格，最终提交时由后端确认。前端保留 `request_nonce`，不再发送 `renew` 参数。
 - 刷新页面会回到当前平台第一步，不再保存或恢复兑换进度。提交后请保持页面；如已刷新，可通过「查询/调换」查看订单，不要将刷新视为取消订单。
