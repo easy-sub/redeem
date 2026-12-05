@@ -18,12 +18,11 @@ const handleCDKVerificationExpired = (payload) => {
 const request = async (url, method = 'POST', data = {}) => {
   const options = {
     method,
-    headers: {
-      'Content-Type': 'application/json',
-    },
+    headers: {},
   }
 
   if (method !== 'GET') {
+    options.headers['Content-Type'] = 'application/json'
     options.body = JSON.stringify(data)
   }
 
@@ -53,8 +52,10 @@ const isRetryableResponse = (response) => {
 
 export const getClientAnnouncements = async () => {
   const response = await request('/announcements', 'GET')
-  if (response.status_code !== 0 || !Array.isArray(response.data)) return []
-  return response.data
+  if (response.status_code !== 0 || !Array.isArray(response.data)) {
+    return { ok: false, items: [] }
+  }
+  return { ok: true, items: response.data }
 }
 
 const normalizePlanName = (plan) => {
@@ -75,16 +76,22 @@ const normalizePlanName = (plan) => {
 
     claudemax5x: 'Claude Max 5x',
     claudemax20x: 'Claude Max 20x',
+    ai_plus_monthly: 'Google AI Plus（月付）',
+    ai_plus_annual: 'Google AI Plus（年付）',
+    ai_pro_monthly: 'Google AI Pro（月付）',
+    ai_pro_annual: 'Google AI Pro（年付）',
+    ai_ultra_5x_monthly: 'Google AI Ultra 5x（月付）',
+    ai_ultra_20x_monthly: 'Google AI Ultra 20x（月付）',
   }
   return names[plan] || plan || '订阅方案'
 }
 
 const normalizeProvider = (provider) => {
-  return (['openai', 'claude', 'grok'].includes(String(provider || '').trim().toLowerCase()) ? String(provider).trim().toLowerCase() : 'openai')
+  return (['openai', 'claude', 'grok', 'gemini'].includes(String(provider || '').trim().toLowerCase()) ? String(provider).trim().toLowerCase() : 'openai')
 }
 
 const providerLabel = (provider) => {
-  return { openai: 'ChatGPT', claude: 'Claude', grok: 'Grok' }[normalizeProvider(provider)]
+  return { openai: 'ChatGPT', claude: 'Claude', grok: 'Grok', gemini: 'Gemini' }[normalizeProvider(provider)]
 }
 
 const mapCDKStatusText = (status) => {
@@ -142,7 +149,7 @@ export const validateCard = async (cardCode, expectedProvider = 'openai', reques
   }
 }
 
-// 仅在用户点击继续或提交时恢复校验，空闲页面不会长期占用卡密。
+// 复用首次校验凭据；缺失或服务端明确判定失效时才恢复校验，避免同一流程重复计次。
 const requestWithCDKVerification = async (url, payload, provider, requestNonce, onCardVerified) => {
   const verify = async () => {
     const verified = await validateCard(payload.cdk, provider, requestNonce)
@@ -154,7 +161,7 @@ const requestWithCDKVerification = async (url, payload, provider, requestNonce, 
     return null
   }
 
-  if (requestNonce) {
+  if (!payload.activation_token && requestNonce) {
     const error = await verify()
     if (error) return error
   }
@@ -174,6 +181,7 @@ export const validateToken = async (sessionText, provider = 'openai', cdk = '', 
   switch (normalizedProvider) {
     case 'claude':
     case 'grok':
+    case 'gemini':
       return validateCookieCredential(sessionText, cdk, activationToken, requestNonce, onCardVerified, normalizedProvider)
     default:
       return validateOpenAISession(sessionText, cdk, activationToken, requestNonce, onCardVerified)
@@ -190,14 +198,14 @@ const validateOpenAISession = async (sessionText, cdk, activationToken, requestN
     }
   }
 
-  if (!parsed.accessToken) {
+  if (!parsed.accessToken && !parsed.sessionToken) {
     return {
       code: 0,
-      message: '未从会话 JSON 中识别到 accessToken',
+      message: '未从会话 JSON 中识别到 sessionToken 或 accessToken',
     }
   }
 
-  if (!parsed.email) {
+  if (!parsed.email && !parsed.sessionToken) {
     return {
       code: 0,
       message: '未从会话 JSON 中识别到账号邮箱',
@@ -233,6 +241,7 @@ const validateOpenAISession = async (sessionText, cdk, activationToken, requestN
     renewsAt: precheck.renews_at || '',
     cancelsAt: precheck.cancels_at || '',
     redeemToken: precheck.refreshed_token || redeemToken,
+    gracePeriodToken: precheck.grace_period_token || '',
   }
 
   if (precheck.code !== 200) {
@@ -250,7 +259,7 @@ const validateOpenAISession = async (sessionText, cdk, activationToken, requestN
 }
 
 const validateCookieCredential = async (sessionText, cdk, activationToken, requestNonce, onCardVerified, provider = 'claude') => {
-  const credentialLabel = provider === 'grok' ? 'Grok SSO' : 'Claude sessionKey'
+  const credentialLabel = provider === 'grok' ? 'Grok SSO' : provider === 'gemini' ? 'Google Cookie JSON' : 'Claude sessionKey'
   const sessionKey = String(sessionText || '').trim()
   if (!sessionKey) {
     return {
@@ -311,6 +320,7 @@ export const createOrder = async (cardCode, token, tokenInfo, cardInfo, requestN
     token,
     cdk,
     activation_token: cardInfo?.activationToken || '',
+    grace_period_token: tokenInfo?.gracePeriodToken || '',
   }
   // 先恢复当前校验关联的订单，避免上次请求已成功却重新占用、重复下单。
   if (requestNonce && payload.activation_token) {
@@ -320,8 +330,8 @@ export const createOrder = async (cardCode, token, tokenInfo, cardInfo, requestN
         code: 200,
         data: {
           ...recovered.data,
-          productName: verifiedProductName || recovered.data.productName,
-          productAlias: verifiedProductAlias || recovered.data.productAlias,
+          productName: recovered.data.productName || verifiedProductName,
+          productAlias: recovered.data.productAlias || verifiedProductAlias,
         },
       }
     }
@@ -351,19 +361,20 @@ export const createOrder = async (cardCode, token, tokenInfo, cardInfo, requestN
       data: orderResponse && orderResponse.code === 200 && orderResponse.data
         ? {
             ...orderResponse.data,
-            productName: verifiedProductName || orderResponse.data.productName,
-            productAlias: verifiedProductAlias || orderResponse.data.productAlias,
+            productName: orderResponse.data.productName || verifiedProductName,
+            productAlias: orderResponse.data.productAlias || verifiedProductAlias,
             orderQueryToken,
           }
         : {
             orderId: response.order_no || '',
             orderQueryToken,
-            productName: verifiedProductName || response.product_name || normalizePlanName(response.plan),
-            productAlias: verifiedProductAlias || response.plan || '',
+            productName: response.product_name || verifiedProductName || normalizePlanName(response.plan),
+            productAlias: response.plan || verifiedProductAlias || '',
             productType: response.product_type || cardInfo?.productType || 'subscription',
             creditQuantity: Number(response.credit_quantity || cardInfo?.creditQuantity || 0),
             email: tokenInfo?.email || '',
             status: mapOrderStatus(response.status || 'processing'),
+            queued: Boolean(response.queued),
             createTime: new Date().toISOString(),
             attemptCurrent: 1,
             attemptMax: 1,
@@ -379,8 +390,8 @@ export const createOrder = async (cardCode, token, tokenInfo, cardInfo, requestN
         code: 200,
         data: {
           ...recovered.data,
-          productName: verifiedProductName || recovered.data.productName,
-          productAlias: verifiedProductAlias || recovered.data.productAlias,
+          productName: recovered.data.productName || verifiedProductName,
+          productAlias: recovered.data.productAlias || verifiedProductAlias,
         },
       }
     }
@@ -680,6 +691,8 @@ const parseSessionToken = (sessionText) => {
     const auth = session.auth || {}
 
     return {
+      statsigContext: session.statsigContext,
+      sessionToken: [session.sessionToken, session.session_token, session.tokens?.sessionToken, session.tokens?.session_token, auth.sessionToken, auth.session_token, auth.tokens?.sessionToken, auth.tokens?.session_token].find((value) => typeof value === 'string' && value.trim()) || '',
       accessToken: session.accessToken || session.access_token || auth.accessToken || auth.access_token || '',
       email: user.email || session.email || auth.email || '',
       name: user.name || session.name || '',
@@ -723,6 +736,7 @@ const mapPublicOrder = (cdk, cdkStatus, order) => {
     paymentCard: order.payment_card || '',
     attemptCurrent: Number(order.attempt_current || 1),
     attemptMax: Number(order.attempt_max || 1),
+    queued: Boolean(order.queued),
     retrying: Boolean(order.retrying),
     paymentResultChecking: Boolean(order.payment_result_checking),
   }

@@ -26,8 +26,9 @@ export function extractSessionJson(text) {
     const user = value.user || value.profile || {}
     const auth = value.auth || {}
     const token = value.accessToken || value.access_token || auth.accessToken || auth.access_token
+    const sessionToken = [value.sessionToken, value.session_token, value.tokens?.sessionToken, value.tokens?.session_token, auth.sessionToken, auth.session_token, auth.tokens?.sessionToken, auth.tokens?.session_token].find((item) => typeof item === 'string' && item.trim())
     const email = user.email || value.email || auth.email
-    if (!Array.isArray(value) && typeof token === 'string' && token.trim() && typeof email === 'string' && /^[^\s@]+@[^\s@]+$/.test(email)) {
+    if (!Array.isArray(value) && (sessionToken || (typeof token === 'string' && token.trim() && typeof email === 'string' && /^[^\s@]+@[^\s@]+$/.test(email)))) {
       sessions.add(JSON.stringify(value))
       return
     }
@@ -55,7 +56,7 @@ export function extractSessionJson(text) {
       visit(value)
     }
   }
-  if (!sessions.size) throw new SessionImportError('未找到有效的 Session JSON，需要完整 JSON、accessToken 和账号邮箱；请检查文件内容')
+  if (!sessions.size) throw new SessionImportError('未找到有效的 Session JSON，需要 sessionToken 或 accessToken 与账号邮箱；请检查文件内容')
   if (sessions.size > 1) throw new SessionImportError('文件中发现多份 Session，请只保留要兑换的一个账号后重新导入')
   return [...sessions][0]
 }

@@ -108,7 +108,7 @@ export default {
     }
   },
   computed: {
-    providerLabel() { return ({ openai: 'ChatGPT', claude: 'Claude', grok: 'Grok' })[this.provider] || 'ChatGPT' },
+    providerLabel() { return ({ openai: 'ChatGPT', claude: 'Claude', grok: 'Grok', gemini: 'Gemini' })[this.provider] || 'ChatGPT' },
     copyErrorTitle() {
       if (this.copyErrorStatus === 'success') return '已复制网址'
       if (this.copyErrorStatus === 'error') return '复制失败，请重试'

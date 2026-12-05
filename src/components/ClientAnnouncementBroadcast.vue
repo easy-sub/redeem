@@ -4,6 +4,7 @@ import { BellRing, Megaphone, Pin } from '@lucide/vue'
 import { getClientAnnouncements } from '../services/api'
 
 const ROTATION_INTERVAL = 6_500
+const REFRESH_MIN_INTERVAL = 5 * 60_000
 
 const announcements = ref([])
 const activeIndex = ref(0)
@@ -11,9 +12,11 @@ const isPaused = ref(false)
 const isOpen = ref(false)
 const prefersReducedMotion = ref(false)
 const announcementCenterRef = ref(null)
-let refreshTimer = null
 let rotationTimer = null
 let motionMediaQuery = null
+let lastFetchedAt = 0
+let isRefreshing = false
+let isUnmounted = false
 
 const visibleAnnouncements = computed(() => announcements.value.slice(0, 5))
 const activeAnnouncement = computed(() => visibleAnnouncements.value[activeIndex.value] || null)
@@ -63,13 +66,25 @@ const selectAnnouncement = (index) => {
 }
 
 const refresh = async () => {
-  announcements.value = await getClientAnnouncements()
+  if (isRefreshing) return
+  isRefreshing = true
+  try {
+    const result = await getClientAnnouncements()
+    if (!isUnmounted && result.ok) {
+      announcements.value = result.items
+      lastFetchedAt = Date.now()
+    }
+  } finally {
+    isRefreshing = false
+  }
 }
 
 const refreshWhenVisible = () => {
   if (document.visibilityState === 'visible') {
-    void refresh()
     scheduleRotation()
+    if (Date.now() - lastFetchedAt >= REFRESH_MIN_INTERVAL) {
+      void refresh()
+    }
   } else {
     stopRotation()
   }
@@ -102,13 +117,12 @@ onMounted(() => {
   document.addEventListener('click', handleDocumentClick)
 
   void refresh()
-  refreshTimer = window.setInterval(refresh, 60_000)
   document.addEventListener('visibilitychange', refreshWhenVisible)
 })
 
 onBeforeUnmount(() => {
+  isUnmounted = true
   stopRotation()
-  if (refreshTimer) window.clearInterval(refreshTimer)
   motionMediaQuery?.removeEventListener?.('change', handleMotionPreference)
   document.removeEventListener('click', handleDocumentClick)
   document.removeEventListener('visibilitychange', refreshWhenVisible)

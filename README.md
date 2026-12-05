@@ -22,8 +22,8 @@ export const siteConfig = {
 
 ## 兑换入口与 Session 导入
 
-- 各平台可直接访问 `/openai`、`/claude`、`/grok`，也可以使用页面上的平台链接切换；根路径 `/` 沿用上次选择的平台。
-- ChatGPT 兑换第二步支持选择文件或将单个文件拖到输入区，支持 TXT、JSON、MD、RTF/TRF、DOC、DOCX，文件最大 5 MB。文件仅在浏览器本地解析，提取一份完整 Session 后填入输入框；点击校验按钮才会发送提取的 Session，不上传原文件。多个不同 Session、损坏或加密文档会提示错误。
+- 各平台可直接访问 `/openai`、`/claude`、`/grok`、`/gemini`，也可以使用页面上的平台链接切换；根路径 `/` 沿用上次选择的平台。
+- ChatGPT 兑换第二步、Token 查询页与账单查询页支持选择文件或将单个文件拖到输入区，支持 TXT、JSON、MD、RTF/TRF、DOC、DOCX，文件最大 5 MB；Gemini 兑换第二步支持拖入扩展导出的 Google Cookie JSON（扩展包随构建输出在 `/downloads/easysub-exporter.zip`）。文件仅在浏览器本地解析并填入输入框，不上传原文件。
 - Session 压缩保留全部字段，包括 `marketingEligibility`。
 - 卡密校验不预占兑换资格，最终提交时由后端确认。前端保留 `request_nonce`，不再发送 `renew` 参数。
 - 刷新页面会回到当前平台第一步，不再保存或恢复兑换进度。提交后请保持页面；如已刷新，可通过「查询/调换」查看订单，不要将刷新视为取消订单。
@@ -36,7 +36,7 @@ export const siteConfig = {
 
 2. 从本仓库的 Release 下载 `redeem-web-dist.tar.gz`。在面板的文件管理中打开刚创建的网站目录，上传并解压压缩包，再把 `dist` 文件夹里的全部内容移动到网站根目录。完成后，网站根目录应直接包含 `index.html`、`assets` 和 `icon.svg`，而不是再套一层 `dist`。
 
-   如果 Release 暂无压缩包，可以在已安装 Node.js 20 的机器上进入本项目目录，自行生成：
+   如果 Release 暂无压缩包，可以在已安装 Node.js 24 的机器上进入本项目目录，自行生成：
 
    ```bash
    corepack enable
@@ -48,6 +48,8 @@ export const siteConfig = {
 3. 打开该网站的「配置文件」或「Nginx 配置」，在现有的 `server { ... }` 内加入下面的配置。若已有 `location /`，请替换原有的那一段，不要保留两个。把 `api.example.com` 换成自己的 API 域名：
 
    ```nginx
+   client_max_body_size 5m;
+
    location / {
        try_files $uri $uri/ /index.html;
    }
@@ -65,7 +67,7 @@ export const siteConfig = {
 
    API 域名需要能处理 `/api/...` 请求；`proxy_pass` 地址末尾不要加 `/`。
 
-4. 在面板中保存配置并重载 Nginx/OpenResty。访问网站首页、`/openai`、`/claude`、`/grok` 和 `/billing`，确认直接访问和刷新均能打开，再在页面中尝试一次查询，确认 API 请求能正常到达后端。
+4. 在面板中保存配置并重载 Nginx/OpenResty。访问网站首页、`/openai`、`/claude`、`/grok`、`/gemini` 和 `/billing`，确认直接访问和刷新均能打开，再在页面中尝试一次查询，确认 API 请求能正常到达后端。
 
 ## 方式二：Docker
 

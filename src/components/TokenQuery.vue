@@ -11,26 +11,28 @@
       <div class="token-query-form-head">
         <label for="token-query-input">ChatGPT Token</label>
       </div>
-      <textarea
-        id="token-query-input"
-        v-model="tokenInput"
-        class="ui-textarea token-query-textarea"
-        :class="{ 'has-error': error }"
-        placeholder="粘贴 Token、授权 JSON 或 Bearer Token"
-        autocomplete="off"
-        autocapitalize="off"
-        spellcheck="false"
-        :disabled="loading"
-        @keydown.meta.enter.prevent="submit"
-        @keydown.ctrl.enter.prevent="submit"
-      ></textarea>
+      <SessionFileImport v-slot="{ dragging }" :disabled="loading || renewalLoading !== null" @busy="importing = $event" @error="error = $event" @imported="applyImportedSession">
+        <textarea
+          id="token-query-input"
+          v-model="tokenInput"
+          class="ui-textarea token-query-textarea"
+          :class="{ 'has-error': error, 'is-dragging': dragging }"
+          placeholder="粘贴 Token、授权 JSON 或 Bearer Token，或拖拽 Session 文件到此处"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          :disabled="loading || importing || renewalLoading !== null"
+          @keydown.meta.enter.prevent="submit"
+          @keydown.ctrl.enter.prevent="submit"
+        ></textarea>
+      </SessionFileImport>
 
       <div v-if="error" class="ui-callout is-danger token-query-error">
         <CircleAlert :size="18" aria-hidden="true" />
         <span>{{ error }}</span>
       </div>
 
-      <button type="button" class="btn-filled query-submit-button token-query-submit" :disabled="loading || !tokenInput.trim()" @click="submit">
+      <button type="button" class="btn-filled query-submit-button token-query-submit" :disabled="loading || importing || renewalLoading !== null || !tokenInput.trim()" @click="submit">
         <LoaderCircle v-if="loading" class="token-query-spinner" :size="19" aria-hidden="true" />
         <Search v-else :size="19" aria-hidden="true" />
         <span>{{ loading ? '正在查询账号信息' : '开始查询' }}</span>
@@ -90,7 +92,7 @@
           <button
             type="button"
             class="btn-gray token-renewal-button is-close"
-            :disabled="renewalLoading !== null || !result.subscription.hasActiveSubscription || !result.subscription.willRenew"
+            :disabled="loading || importing || renewalLoading !== null || !result.subscription.hasActiveSubscription || !result.subscription.willRenew"
             @click="setRenewal(false)"
           >
             <LoaderCircle v-if="renewalLoading === false" class="token-query-spinner" :size="18" aria-hidden="true" />
@@ -100,7 +102,7 @@
           <button
             type="button"
             class="btn-filled token-renewal-button is-open"
-            :disabled="renewalLoading !== null || !result.subscription.hasActiveSubscription || result.subscription.willRenew"
+            :disabled="loading || importing || renewalLoading !== null || !result.subscription.hasActiveSubscription || result.subscription.willRenew"
             @click="setRenewal(true)"
           >
             <LoaderCircle v-if="renewalLoading === true" class="token-query-spinner" :size="18" aria-hidden="true" />
@@ -178,6 +180,7 @@
 </template>
 
 <script>
+import SessionFileImport from './SessionFileImport.vue'
 import {
   ArrowLeft,
   CircleAlert,
@@ -196,6 +199,7 @@ import { queryToken, refreshTokenQuery, setTokenAutoRenew } from '../services/ap
 export default {
   name: 'TokenQuery',
   components: {
+    SessionFileImport,
     ArrowLeft,
     CircleAlert,
     CircleCheck,
@@ -213,6 +217,7 @@ export default {
     return {
       tokenInput: '',
       loading: false,
+      importing: false,
       error: '',
       result: null,
       queryTokenValue: '',
@@ -289,8 +294,12 @@ export default {
     }
   },
   methods: {
+    applyImportedSession(session) {
+      this.reset()
+      this.tokenInput = session
+    },
     async submit() {
-      if (!this.tokenInput.trim() || this.loading) return
+      if (!this.tokenInput.trim() || this.loading || this.importing || this.renewalLoading !== null) return
       this.loading = true
       this.error = ''
       const response = await queryToken(this.tokenInput)
@@ -305,7 +314,7 @@ export default {
       this.tokenInput = ''
     },
     async setRenewal(enabled) {
-      if (this.renewalLoading !== null) return
+      if (this.loading || this.importing || this.renewalLoading !== null) return
       this.renewalLoading = enabled
       this.renewalMessage = ''
       this.renewalError = ''

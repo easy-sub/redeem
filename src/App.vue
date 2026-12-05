@@ -78,7 +78,7 @@
         <div v-if="isExchangeMode" class="provider-switch-row">
           <div class="provider-switch" aria-label="选择兑换服务">
             <a
-              v-for="item in [{ key: 'openai', label: 'ChatGPT' }, { key: 'claude', label: 'Claude' }, { key: 'grok', label: 'Grok' }]"
+              v-for="item in [{ key: 'openai', label: 'ChatGPT' }, { key: 'claude', label: 'Claude' }, { key: 'grok', label: 'Grok' }, { key: 'gemini', label: 'Gemini' }]"
               :key="item.key"
               :href="`/${item.key}`"
               :class="{ active: providerMode === item.key }"
@@ -223,7 +223,7 @@ const PROVIDER_STORAGE_KEY = 'redeem.client.provider'
 // readRouteProviderMode 读取链接指定的平台；未指定时沿用原有首页与工具页行为。
 const readRouteProviderMode = () => {
   if (typeof window === 'undefined') return null
-  return window.location.pathname.match(/^\/(openai|claude|grok)\/?$/)?.[1] || null
+  return window.location.pathname.match(/^\/(openai|claude|grok|gemini)\/?$/)?.[1] || null
 }
 
 const readInitialViewMode = () => {
@@ -236,7 +236,7 @@ const readInitialViewMode = () => {
 
 const normalizeProviderMode = (provider) => {
   const value = String(provider || '').trim().toLowerCase()
-  return ['openai', 'claude', 'grok'].includes(value) ? value : 'openai'
+  return ['openai', 'claude', 'grok', 'gemini'].includes(value) ? value : 'openai'
 }
 
 const readStoredProviderMode = () => {
@@ -314,7 +314,7 @@ export default {
       return this.viewMode === 'token-query'
     },
     providerTitle() {
-      return { openai: 'ChatGPT', claude: 'Claude', grok: 'Grok' }[this.providerMode]
+      return { openai: 'ChatGPT', claude: 'Claude', grok: 'Grok', gemini: 'Gemini' }[this.providerMode]
     },
     heroTitle() {
       return this.isBillingMode || this.isTokenQueryMode ? 'ChatGPT' : this.providerTitle

@@ -90,9 +90,13 @@
     </template>
 
     <template v-if="orderInfo">
-      <div class="order-success ui-card" :class="{ 'is-returned': isCardReturned, 'is-partial': isPartialClosed }">
+      <div class="order-success ui-card" :class="{ 'is-returned': isCardReturned || isCanceled, 'is-partial': isPartialClosed }">
         <div class="success-icon">
-          <svg v-if="isCardReturned || isPartialClosed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <svg v-if="isCanceled" aria-label="订单取消" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="5" y1="5" x2="19" y2="19"></line>
+          </svg>
+          <svg v-else-if="isCardReturned || isPartialClosed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
             <circle cx="12" cy="12" r="10"></circle>
             <line x1="12" y1="8" x2="12" y2="12"></line>
             <line x1="12" y1="16" x2="12.01" y2="16"></line>
@@ -181,6 +185,10 @@
               <svg v-if="isFinalCompleted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                 <polyline points="20 6 9 17 4 12"></polyline>
               </svg>
+              <svg v-else-if="isCanceled" aria-label="订单取消" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="5" y1="5" x2="19" y2="19"></line>
+              </svg>
               <svg v-else-if="isFinalException || isCardReturned || isPartialClosed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                 <circle cx="12" cy="12" r="10"></circle>
                 <line x1="12" y1="8" x2="12" y2="12"></line>
@@ -200,7 +208,7 @@
               <div class="ui-progress-track">
                 <div
                   class="ui-progress-fill"
-                  :class="{ 'is-completed': isFinalCompleted, 'is-error': isFinalException, 'is-returned': isCardReturned, 'is-partial': isPartialClosed }"
+                  :class="{ 'is-completed': isFinalCompleted, 'is-error': isFinalException, 'is-returned': isCardReturned || isCanceled, 'is-partial': isPartialClosed }"
                   :style="{ width: displayProgress + '%' }"
                 ></div>
               </div>
@@ -366,7 +374,7 @@ export default {
       return this.orderInfo ? normalizeOrderStatus(this.orderInfo.status) : ORDER_STATUS.PENDING
     },
     providerLabel() {
-      return ({ openai: 'ChatGPT', claude: 'Claude', grok: 'Grok' })[String(this.provider || '').toLowerCase()] || 'ChatGPT'
+      return ({ openai: 'ChatGPT', claude: 'Claude', grok: 'Grok', gemini: 'Gemini' })[String(this.provider || '').toLowerCase()] || 'ChatGPT'
     },
     isFinalCompleted() {
       return this.currentOrderStatus === ORDER_STATUS.COMPLETED
@@ -380,8 +388,14 @@ export default {
     isCardReturned() {
       return this.currentOrderStatus === ORDER_STATUS.CARD_RETURNED
     },
+    isCanceled() {
+      return this.currentOrderStatus === ORDER_STATUS.CANCELED
+    },
     isFinalStatus() {
-      return this.isFinalCompleted || this.isPartialClosed || this.isFinalException || this.isCardReturned
+      return this.isCanceled || this.isFinalCompleted || this.isPartialClosed || this.isFinalException || this.isCardReturned
+    },
+    isQueued() {
+      return Boolean(this.orderInfo && this.orderInfo.queued && !this.isFinalStatus)
     },
     isRetrying() {
       return Boolean(this.orderInfo && this.orderInfo.retrying && !this.isFinalStatus)
@@ -393,12 +407,14 @@ export default {
       return Math.round(this.progressValue)
     },
     progressDialogTitle() {
+      if (this.isCanceled) return '订单已取消，CDK 已释放'
       if (this.isFinalCompleted) return '兑换完成'
       if (this.isPartialClosed) return '部分履约已关闭'
       if (this.isCardReturned) return '兑换失败，CDK 已释放，请刷新网页重新提交'
       if (this.isFinalException) return '兑换异常'
       if (this.isPaymentResultChecking) return '支付结果确认中'
       if (this.isRetrying) return '正在自动重试'
+      if (this.isQueued) return '订单已提交'
       return '正在兑换'
     },
     currentProgressTip() {
@@ -411,15 +427,18 @@ export default {
       return RECHARGE_PROGRESS_TIPS[tipIndex]
     },
     progressDialogSubtitle() {
+      if (this.isCanceled) return '原 CDK 已恢复可用，可刷新网页重新兑换'
       if (this.isFinalCompleted) return `后台已确认${this.redemptionLabel}完成`
       if (this.isPartialClosed) return this.orderFailureMessage || '基础套餐已保留，CDK 已兑换'
       if (this.isCardReturned) return this.orderFailureMessage || '订单未完成，CDK 已恢复可用'
       if (this.isFinalException) return this.orderFailureMessage || '后台返回异常结果，请联系客服处理'
       if (this.isPaymentResultChecking) return '系统正在确认支付结果，请继续等待'
       if (this.isRetrying) return '系统正在重新尝试，请继续等待'
+      if (this.isQueued) return '订单已提交，正在排队等待处理'
       return this.currentProgressTip
     },
     progressDialogIconClass() {
+      if (this.isCanceled) return 'is-returned'
       if (this.isFinalCompleted) return 'is-completed'
       if (this.isPartialClosed) return 'is-partial'
       if (this.isCardReturned) return 'is-returned'
@@ -427,18 +446,21 @@ export default {
       return 'is-running'
     },
     orderResultTitle() {
+      if (this.isCanceled) return '订单已取消，CDK 已释放'
       if (this.isPartialClosed) return '部分履约已关闭'
       if (this.isCardReturned) return '兑换失败，CDK 已释放，请刷新网页重新提交'
       return '订单提交成功'
     },
     orderResultSubtitle() {
+      if (this.isQueued) return '订单已提交，正在排队等待处理'
+      if (this.isCanceled) return '原 CDK 已恢复可用，可刷新网页重新兑换'
       if (this.isPartialClosed) return this.orderFailureMessage || '基础套餐已保留，CDK 已兑换'
       if (this.isCardReturned) return this.orderFailureMessage || '原 CDK 已恢复为未兑换状态，可重新提交'
       return `${this.redemptionLabel}任务已进入处理队列`
     },
     orderFailureMessage() {
       if (!this.orderInfo) return ''
-      if (!this.isPartialClosed && !this.isCardReturned && !this.isFinalException) return ''
+      if (!this.isCanceled && !this.isPartialClosed && !this.isCardReturned && !this.isFinalException) return ''
       return this.orderInfo.returnedMessage || this.orderInfo.message || ''
     },
     errorURL() {
@@ -648,6 +670,10 @@ export default {
         return
       }
 
+      if (this.isQueued) {
+        this.progressValue = 0
+        return
+      }
       const elapsed = Date.now() - this.progressStartedAt
       if (this.isRetrying || this.isPaymentResultChecking) {
         if (!this.retryProgressStarted) {
@@ -671,12 +697,15 @@ export default {
         : await queryOrderByCard(this.cardCode, this.cardInfo && this.cardInfo.activationToken)
 
       if (response.code === 200 && response.data) {
+        const wasQueued = this.isQueued
         const wasRetrying = this.isRetrying
         this.pollError = ''
         this.orderInfo = {
           ...this.orderInfo,
           ...response.data
         }
+        if (wasQueued && !this.isQueued) this.progressStartedAt = Date.now()
+        this.updateProgress()
         this.$emit('completed', this.orderInfo)
         if (!wasRetrying && this.isRetrying) {
           this.enterRetryProgress()

@@ -318,9 +318,9 @@ body {
 
 .provider-switch {
   display: inline-grid;
-  grid-template-columns: repeat(3, minmax(88px, 1fr));
+  grid-template-columns: repeat(4, minmax(76px, 1fr));
   gap: 5px;
-  width: min(320px, 100%);
+  width: min(400px, 100%);
   padding: 5px;
   border: 1px solid rgba(31, 157, 114, 0.22);
   border-radius: 999px;
@@ -1296,6 +1296,75 @@ body {
   color: var(--ui-label-tertiary);
 }
 
+/* Gemini 使用浅蓝背景与 Google 蓝主色，延续现有布局和控件尺寸。 */
+.app-container.provider-gemini {
+  --ui-bg: #f5f8ff;
+  --ui-card: #ffffff;
+  --ui-fill: #eaf0fb;
+  --ui-separator: #d6e2f5;
+  --ui-label: #172235;
+  --ui-label-secondary: #43536b;
+  --ui-label-tertiary: #6d7f99;
+  --ui-blue: #1a73e8;
+  --ui-green: #1a73e8;
+  --fresh-border: #d6e2f5;
+  --fresh-panel: #ffffff;
+  --fresh-soft: #fafcff;
+  --fresh-mint: #eaf2ff;
+  --fresh-blue-soft: #eaf2ff;
+  --fresh-shadow: 0 18px 44px rgba(26, 115, 232, 0.1);
+  --fresh-shadow-soft: 0 8px 22px rgba(26, 115, 232, 0.06);
+  background: var(--ui-bg);
+}
+
+.app-container.provider-gemini .provider-switch,
+.app-container.provider-gemini .header-actions,
+.app-container.provider-gemini .hero-trust-badge,
+.app-container.provider-gemini .ui-card,
+.app-container.provider-gemini .query-input-card,
+.app-container.provider-gemini .video-modal-panel {
+  border-color: var(--fresh-border);
+  background: #ffffff;
+  box-shadow: var(--fresh-shadow-soft);
+}
+
+.app-container.provider-gemini .provider-switch a.active,
+.app-container.provider-gemini .step-token .card-icon,
+.app-container.provider-gemini .btn-filled,
+.app-container.provider-gemini .order-success:not(.is-returned):not(.is-partial) .success-icon,
+.app-container.provider-gemini .ui-alert-icon.is-completed {
+  border-color: #1a73e8;
+  background: #1a73e8;
+  color: #ffffff;
+  box-shadow: 0 8px 18px rgba(26, 115, 232, 0.18);
+}
+
+.app-container.provider-gemini .btn-filled:hover:not(:disabled) {
+  background: #1557b0;
+}
+
+.app-container.provider-gemini .workflow-section .card-main::before,
+.app-container.provider-gemini .workflow-section .confirm-card::before,
+.app-container.provider-gemini .workflow-section .order-success::before {
+  background: #1a73e8;
+}
+
+.app-container.provider-gemini .ui-callout.is-info,
+.app-container.provider-gemini .alert-details {
+  border-color: var(--fresh-border);
+  background: var(--fresh-mint);
+  color: var(--ui-label-secondary);
+}
+
+.app-container.provider-gemini .ui-callout.is-info .ui-callout-title {
+  color: var(--ui-label);
+}
+
+.app-container.provider-gemini .ui-callout.is-info > svg,
+.app-container.provider-gemini .guide-steps a {
+  color: var(--ui-blue);
+}
+
 @media (max-width: 680px) {
   .app-container {
     padding: 14px 12px 22px;
@@ -1311,6 +1380,10 @@ body {
   }
 
   .app-container.provider-grok {
+    background: var(--ui-bg);
+  }
+
+  .app-container.provider-gemini {
     background: var(--ui-bg);
   }
 
@@ -1398,8 +1471,8 @@ body {
   }
 
   .provider-switch {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    width: min(300px, 100%);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: min(360px, 100%);
     gap: 4px;
     padding: 4px;
   }

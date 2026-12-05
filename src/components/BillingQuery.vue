@@ -9,25 +9,29 @@
 
     <div v-if="phase === 'input'" class="billing-input query-input-card ui-card">
       <label for="billingToken">ChatGPT Token</label>
-      <textarea
-        id="billingToken"
-        v-model="tokenInput"
-        class="ui-textarea billing-textarea"
-        rows="9"
-        autocomplete="off"
-        autocapitalize="off"
-        spellcheck="false"
-        placeholder="粘贴 Token、授权 JSON 或 Bearer Token"
-        @keydown.meta.enter.prevent="submit"
-        @keydown.ctrl.enter.prevent="submit"
-      ></textarea>
+      <SessionFileImport v-slot="{ dragging }" @busy="importing = $event" @error="error = $event" @imported="applyImportedSession">
+        <textarea
+          id="billingToken"
+          v-model="tokenInput"
+          class="ui-textarea billing-textarea"
+          :class="{ 'has-error': error, 'is-dragging': dragging }"
+          :disabled="importing"
+          rows="9"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          placeholder="粘贴 Token、授权 JSON 或 Bearer Token，或拖拽 Session 文件到此处"
+          @keydown.meta.enter.prevent="submit"
+          @keydown.ctrl.enter.prevent="submit"
+        ></textarea>
+      </SessionFileImport>
 
       <div v-if="error" class="ui-callout is-danger billing-error">
         <CircleAlert :size="18" aria-hidden="true" />
         <span>{{ error }}</span>
       </div>
 
-      <button type="button" class="btn-filled query-submit-button billing-submit" :disabled="!tokenInput.trim()" @click="submit">
+      <button type="button" class="btn-filled query-submit-button billing-submit" :disabled="importing || !tokenInput.trim()" @click="submit">
         <Search :size="18" aria-hidden="true" />
         <span>查询账单</span>
       </button>
@@ -159,6 +163,7 @@
 </template>
 
 <script>
+import SessionFileImport from './SessionFileImport.vue'
 import {
   ArrowLeft,
   CircleAlert,
@@ -194,6 +199,7 @@ const PLAN_NAMES = {
 export default {
   name: 'BillingQuery',
   components: {
+    SessionFileImport,
     ArrowLeft,
     CircleAlert,
     ExternalLink,
@@ -209,6 +215,7 @@ export default {
   data() {
     return {
       phase: 'input',
+      importing: false,
       tokenInput: '',
       error: '',
       result: {
@@ -274,8 +281,12 @@ export default {
     }
   },
   methods: {
+    applyImportedSession(session) {
+      this.reset()
+      this.tokenInput = session
+    },
     async submit() {
-      if (!this.tokenInput.trim()) return
+      if (!this.tokenInput.trim() || this.importing || this.phase !== 'input') return
       this.phase = 'loading'
       this.error = ''
       const response = await queryBilling(this.tokenInput)
