@@ -352,7 +352,9 @@ export default {
       copyErrorFeedback: '',
       copyErrorResetTimer: null,
       progressStartedAt: 0,
-      retryProgressStarted: false
+      retryProgressStarted: false,
+      polling: false,
+      disposed: false
     }
   },
   computed: {
@@ -497,6 +499,7 @@ export default {
     }
   },
   beforeUnmount() {
+    this.disposed = true
     this.stopProgressTracking()
     this.resetCopyFeedback()
     this.resetCopyErrorFeedback()
@@ -589,8 +592,11 @@ export default {
       try {
         const response = await createOrder(
           this.cardCode, this.token, this.tokenInfo, this.cardInfo, this.requestNonce,
-          (cardInfo) => this.$emit('card-verified', cardInfo)
+          (cardInfo) => {
+            if (!this.disposed) this.$emit('card-verified', cardInfo)
+          }
         )
+        if (this.disposed) return
 
         if (response.code === 200) {
           this.orderInfo = response.data
@@ -602,7 +608,9 @@ export default {
             : response.message || response.error || '订阅兑换失败'
         }
       } catch {
-        this.error = '提交结果暂未确认，请保持当前页面并重新点击确认提交'
+        if (!this.disposed) {
+          this.error = '提交结果暂未确认，请保持当前页面并重新点击确认提交'
+        }
       } finally {
         this.loading = false
       }
@@ -689,39 +697,48 @@ export default {
       this.progressValue = RETRY_PROGRESS_START
     },
     async pollOrderResult() {
-      if (this.isFinalStatus) return
+      if (this.disposed || this.polling || this.isFinalStatus) return
+      this.polling = true
 
-      const orderQueryToken = this.orderInfo && this.orderInfo.orderQueryToken
-      const response = orderQueryToken
-        ? await queryRedeemResult(orderQueryToken, this.cardCode)
-        : await queryOrderByCard(this.cardCode, this.cardInfo && this.cardInfo.activationToken)
+      try {
+        const orderQueryToken = this.orderInfo && this.orderInfo.orderQueryToken
+        const response = orderQueryToken
+          ? await queryRedeemResult(orderQueryToken, this.cardCode)
+          : await queryOrderByCard(this.cardCode, this.cardInfo && this.cardInfo.activationToken)
 
-      if (response.code === 200 && response.data) {
-        const wasQueued = this.isQueued
-        const wasRetrying = this.isRetrying
-        this.pollError = ''
-        this.orderInfo = {
-          ...this.orderInfo,
-          ...response.data
-        }
-        if (wasQueued && !this.isQueued) this.progressStartedAt = Date.now()
-        this.updateProgress()
-        this.$emit('completed', this.orderInfo)
-        if (!wasRetrying && this.isRetrying) {
-          this.enterRetryProgress()
-        }
+        // 组件卸载、重置或已进入终态后丢弃晚到的轮询结果，防止回写污染下一笔兑换。
+        if (this.disposed || this.isFinalStatus) return
 
-        if (this.isFinalStatus) {
-          this.progressValue = 100
-          this.stopProgressTracking()
+        if (response.code === 200 && response.data) {
+          const wasQueued = this.isQueued
+          const wasRetrying = this.isRetrying
+          this.pollError = ''
+          this.orderInfo = {
+            ...this.orderInfo,
+            ...response.data
+          }
+          if (wasQueued && !this.isQueued) this.progressStartedAt = Date.now()
+          this.updateProgress()
+          this.$emit('completed', this.orderInfo)
+          if (!wasRetrying && this.isRetrying) {
+            this.enterRetryProgress()
+          }
+
+          if (this.isFinalStatus) {
+            this.progressValue = 100
+            this.stopProgressTracking()
+          }
+        } else if (response.data && response.data.found === false) {
+          this.markCardReturned(response.data.message || response.message)
+        } else {
+          this.pollError = response.message || '订单结果查询失败，系统将继续重试'
         }
-      } else if (response.data && response.data.found === false) {
-        this.markCardReturned(response.data.message || response.message)
-      } else {
-        this.pollError = response.message || '订单结果查询失败，系统将继续重试'
+      } finally {
+        this.polling = false
       }
     },
     markCardReturned(message) {
+      if (this.disposed) return
       this.orderInfo = {
         ...this.orderInfo,
         status: ORDER_STATUS.CARD_RETURNED,
@@ -733,6 +750,7 @@ export default {
       this.$emit('completed', this.orderInfo)
     },
     reset() {
+      this.disposed = true
       this.stopProgressTracking()
       this.$emit('reset')
     }

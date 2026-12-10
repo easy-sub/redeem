@@ -345,6 +345,8 @@ export default {
         cardCode: data.cardCode,
         cardInfo: data.cardInfo
       }
+      this.orderData = null
+      this.orderCompleted = false
       this.currentStep = 1
     },
     handleCardReverified(cardInfo) {
@@ -355,9 +357,15 @@ export default {
         token: data.token,
         tokenInfo: data.tokenInfo
       }
+      this.orderData = null
+      this.orderCompleted = false
       this.currentStep = 2
     },
     handleOrderCompleted(data) {
+      if (this.currentStep !== 2) return
+      const orderCardCode = String(data?.cardCode || '').trim()
+      const currentCardCode = String(this.cardData?.cardCode || '').trim()
+      if (orderCardCode && currentCardCode && orderCardCode !== currentCardCode) return
       this.orderData = data
       this.orderCompleted = true
     },
@@ -409,7 +417,11 @@ export default {
         window.history.pushState({ view: 'exchange' }, '', path)
       }
       this.viewMode = 'exchange'
-      this.currentStep = 0
+      if (this.orderCompleted) {
+        this.resetAll()
+      } else {
+        this.currentStep = 0
+      }
     },
     openTutorial() {
       if (!this.tutorialUrl) return
@@ -461,7 +473,11 @@ export default {
       }
       this.viewMode = readInitialViewMode()
       if (this.viewMode === 'exchange') {
-        this.currentStep = 0
+        if (this.orderCompleted) {
+          this.resetAll()
+        } else {
+          this.currentStep = 0
+        }
       }
     }
   }
