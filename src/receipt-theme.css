@@ -226,17 +226,23 @@ body {
   align-items: center;
   justify-content: center;
   padding: 24px;
+  overflow-y: auto;
   background: rgba(17, 31, 25, 0.48);
   backdrop-filter: blur(8px);
 }
 
 .video-modal-panel {
   width: min(860px, calc(100vw - 48px));
-  overflow: hidden;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
   border: 1px solid rgba(220, 233, 227, 0.96);
   border-radius: 8px;
   background: #ffffff;
   box-shadow: 0 26px 70px rgba(20, 45, 34, 0.24);
+}
+
+.video-modal-panel.video-modal-panel-wide {
+  width: min(1040px, calc(100vw - 48px));
 }
 
 .video-modal-header {
@@ -1449,7 +1455,8 @@ body {
     padding: max(54px, env(safe-area-inset-top)) 12px 20px;
   }
 
-  .video-modal-panel {
+  .video-modal-panel,
+  .video-modal-panel.video-modal-panel-wide {
     width: 100%;
   }
 

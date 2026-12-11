@@ -13,11 +13,11 @@
             <span v-if="siteSubtitle">{{ siteSubtitle }}</span>
           </div>
           <div v-if="isExchangeMode" class="header-actions">
-            <button v-if="tutorialUrl" type="button" class="header-action-button" aria-label="视频教程" title="视频教程" @click="openTutorial">
+            <button type="button" class="header-action-button" aria-label="使用教程" title="使用教程" @click="openTutorial">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                 <polygon points="8 5 19 12 8 19 8 5"></polygon>
               </svg>
-              <span>视频教程</span>
+              <span>使用教程</span>
             </button>
             <button type="button" class="header-action-button" aria-label="Token 查询" title="Token 查询" @click="switchToTokenQuery">
               <ScanSearch :size="16" aria-hidden="true" />
@@ -157,36 +157,24 @@
     </main>
 
     <div
-      v-if="tutorialOpen && tutorialUrl"
+      v-if="tutorialOpen"
       class="video-modal"
       role="dialog"
       aria-modal="true"
       aria-labelledby="videoTutorialTitle"
       @click.self="closeTutorial"
     >
-      <div class="video-modal-panel">
+      <div class="video-modal-panel video-modal-panel-wide">
         <div class="video-modal-header">
-          <h2 id="videoTutorialTitle">视频教程</h2>
-          <button ref="tutorialClose" type="button" class="video-modal-close" aria-label="关闭视频教程" @click="closeTutorial">
+          <h2 id="videoTutorialTitle">{{ tutorialProviderLabel }} 使用教程</h2>
+          <button ref="tutorialClose" type="button" class="video-modal-close" aria-label="关闭使用教程" @click="closeTutorial">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
               <line x1="18" y1="6" x2="6" y2="18"></line>
               <line x1="6" y1="6" x2="18" y2="18"></line>
             </svg>
           </button>
         </div>
-        <div class="video-frame">
-          <video
-            ref="tutorialVideo"
-            :title="`${siteBrandName} 视频教程`"
-            controls
-            controlsList="nodownload"
-            playsinline
-            preload="none"
-            @contextmenu.prevent
-          >
-            <source :src="tutorialUrl" type="video/mp4" />
-          </video>
-        </div>
+        <TutorialPlayer :key="tutorialProvider" :provider="tutorialProvider" />
       </div>
     </div>
     <div v-if="helpOpen" class="video-modal" role="dialog" aria-modal="true" aria-labelledby="helpTitle" @click.self="closeHelp">
@@ -214,6 +202,7 @@ import CDKService from './components/CDKService'
 import BillingQuery from './components/BillingQuery'
 import TokenQuery from './components/TokenQuery'
 import ClientAnnouncements from './components/ClientAnnouncementBroadcast'
+import TutorialPlayer from './components/tutorial/TutorialPlayer.vue'
 import { ReceiptText, ScanSearch } from '@lucide/vue'
 import { createRequestNonce } from './utils/redeemFlow'
 import { siteConfig } from './config/site'
@@ -272,6 +261,7 @@ export default {
     BillingQuery,
     TokenQuery,
     ClientAnnouncements,
+    TutorialPlayer,
     ReceiptText,
     ScanSearch
   },
@@ -280,7 +270,6 @@ export default {
       siteBrandName: siteConfig.brandName,
       siteSubtitle: siteConfig.subtitle?.trim() || '',
       siteLogoUrl: siteConfig.logoUrl?.trim() || '/icon.svg',
-      tutorialUrl: siteConfig.tutorialUrl?.trim() || '',
       siteCopyright: siteConfig.copyright?.trim() || '',
       currentStep: 0,
       requestNonce: createRequestNonce(),
@@ -319,6 +308,12 @@ export default {
     },
     providerTitle() {
       return { openai: 'ChatGPT', claude: 'Claude', grok: 'Grok', gemini: 'Gemini' }[this.providerMode]
+    },
+    tutorialProvider() {
+      return this.isBillingMode || this.isTokenQueryMode ? 'openai' : this.providerMode
+    },
+    tutorialProviderLabel() {
+      return { openai: 'ChatGPT', claude: 'Claude', grok: 'Grok', gemini: 'Gemini' }[this.tutorialProvider]
     },
     heroTitle() {
       return this.isBillingMode || this.isTokenQueryMode ? 'ChatGPT' : this.providerTitle
@@ -435,7 +430,6 @@ export default {
       }
     },
     openTutorial() {
-      if (!this.tutorialUrl) return
       this.dialogTrigger = document.activeElement
       this.helpOpen = false
       this.tutorialOpen = true
@@ -443,7 +437,6 @@ export default {
       document.body.style.overflow = 'hidden'
     },
     closeTutorial() {
-      this.$refs.tutorialVideo?.pause()
       this.tutorialOpen = false
       document.body.style.overflow = ''
       this.dialogTrigger?.focus()
@@ -451,7 +444,6 @@ export default {
     openHelp() {
       this.dialogTrigger = document.activeElement
       this.tutorialOpen = false
-      this.$refs.tutorialVideo?.pause()
       this.helpOpen = true
       document.body.style.overflow = 'hidden'
       this.$nextTick(() => this.$refs.helpClose?.focus())
@@ -468,11 +460,13 @@ export default {
       }
       if (event.key === 'Tab' && (this.tutorialOpen || this.helpOpen)) {
         const dialog = this.$el.querySelector('[role="dialog"]')
-        const controls = [...dialog.querySelectorAll('button, video[controls]')]
+        const controls = [...dialog.querySelectorAll('button:not(:disabled)')]
         const first = controls[0]
         const last = controls[controls.length - 1]
-        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
-        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+        if (first && last) {
+          if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
+          else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+        }
       }
     },
     handlePopState() {
