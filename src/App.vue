@@ -223,13 +223,17 @@ const PROVIDER_STORAGE_KEY = 'redeem.client.provider'
 // readRouteProviderMode 读取链接指定的平台；未指定时沿用原有首页与工具页行为。
 const readRouteProviderMode = () => {
   if (typeof window === 'undefined') return null
-  return window.location.pathname.match(/^\/(openai|claude|grok|gemini)\/?$/)?.[1] || null
+  const pathname = window.location.pathname
+  if (/^\/openai\/(billing|token-query)\/?$/.test(pathname)) return 'openai'
+  if (/^\/(billing|token-query)\/?$/.test(pathname)) return 'openai'
+  return pathname.match(/^\/(openai|claude|grok|gemini)\/?$/)?.[1] || null
 }
 
 const readInitialViewMode = () => {
   if (typeof window === 'undefined') return 'exchange'
-  if (window.location.pathname === '/billing') return 'billing'
-  if (window.location.pathname === '/token-query') return 'token-query'
+  const pathname = window.location.pathname.replace(/\/+$/, '') || '/'
+  if (pathname === '/openai/billing' || pathname === '/billing') return 'billing'
+  if (pathname === '/openai/token-query' || pathname === '/token-query') return 'token-query'
   if (new URLSearchParams(window.location.search).get('view') === 'query') return 'query'
   return 'exchange'
 }
@@ -403,13 +407,20 @@ export default {
       this.viewMode = 'query'
       window.history.pushState({ view: 'query' }, '', `/${this.providerMode}?view=query`)
     },
+    switchToOpenAITool(view, path) {
+      if (this.providerMode !== 'openai') {
+        this.providerMode = 'openai'
+        writeStoredProviderMode('openai')
+        this.resetAll()
+      }
+      this.viewMode = view
+      window.history.pushState({ view }, '', path)
+    },
     switchToBilling() {
-      this.viewMode = 'billing'
-      window.history.pushState({ view: 'billing' }, '', '/billing')
+      this.switchToOpenAITool('billing', '/openai/billing')
     },
     switchToTokenQuery() {
-      this.viewMode = 'token-query'
-      window.history.pushState({ view: 'token-query' }, '', '/token-query')
+      this.switchToOpenAITool('token-query', '/openai/token-query')
     },
     switchToExchange() {
       const path = `/${this.providerMode}`

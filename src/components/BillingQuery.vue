@@ -125,8 +125,8 @@
                 <td data-label="文件">
                   <div class="billing-files">
                     <a
-                      v-if="invoice.invoice_pdf_url"
-                      :href="invoice.invoice_pdf_url"
+                      v-if="safeExternalURL(invoice.invoice_pdf_url)"
+                      :href="safeExternalURL(invoice.invoice_pdf_url)"
                       target="_blank"
                       rel="noopener noreferrer"
                       title="打开发票"
@@ -135,8 +135,8 @@
                       <span>发票</span>
                     </a>
                     <a
-                      v-if="invoice.receipt_pdf_url"
-                      :href="invoice.receipt_pdf_url"
+                      v-if="safeExternalURL(invoice.receipt_pdf_url)"
+                      :href="safeExternalURL(invoice.receipt_pdf_url)"
                       target="_blank"
                       rel="noopener noreferrer"
                       title="打开收据"
@@ -144,7 +144,7 @@
                       <ExternalLink :size="16" aria-hidden="true" />
                       <span>收据</span>
                     </a>
-                    <span v-if="!invoice.invoice_pdf_url && !invoice.receipt_pdf_url" class="billing-no-file">暂无</span>
+                    <span v-if="!safeExternalURL(invoice.invoice_pdf_url) && !safeExternalURL(invoice.receipt_pdf_url)" class="billing-no-file">暂无</span>
                   </div>
                 </td>
               </tr>
@@ -281,6 +281,10 @@ export default {
     }
   },
   methods: {
+    safeExternalURL(value) {
+      const text = String(value || '').trim()
+      return /^https?:\/\//i.test(text) ? text : ''
+    },
     applyImportedSession(session) {
       this.reset()
       this.tokenInput = session
@@ -315,12 +319,20 @@ export default {
       return periods[String(value || '').toLowerCase()] || ''
     },
     formatMoney(amountMinor, currency) {
-      const amount = Number(amountMinor || 0) / 100
-      const code = String(currency || 'USD').toUpperCase()
+      const code = String(currency || 'USD').trim().toUpperCase() || 'USD'
+      const zeroDecimal = new Set(['BIF', 'CLP', 'DJF', 'GNF', 'ISK', 'JPY', 'KMF', 'KRW', 'MGA', 'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF'])
+      const threeDecimal = new Set(['BHD', 'IQD', 'JOD', 'KWD', 'LYD', 'OMR', 'TND'])
+      const digits = zeroDecimal.has(code) ? 0 : threeDecimal.has(code) ? 3 : 2
+      const amount = Number(amountMinor || 0) / (10 ** digits)
       try {
-        return new Intl.NumberFormat('zh-CN', { style: 'currency', currency: code }).format(amount)
+        return new Intl.NumberFormat('zh-CN', {
+          style: 'currency',
+          currency: code,
+          minimumFractionDigits: digits,
+          maximumFractionDigits: digits,
+        }).format(amount)
       } catch {
-        return `${code} ${amount.toFixed(2)}`
+        return `${code} ${amount.toFixed(digits)}`
       }
     },
     formatDate(value) {
